@@ -1,0 +1,24 @@
+# Vitis generated workspace artifacts
+vitis/.Xil/
+vitis/.xil/
+vitis/Packages/
+vitis/workspace/.metadata/
+vitis/workspace/.analytics
+vitis/workspace/RemoteSystemsTempFiles/
+vitis/workspace/IDE.log
+
+# Generated platform BSP and system project
+vitis/workspace/motor_platform/
+vitis/workspace/motor_model_app_system/
+
+# Generated build artifacts and IDE files (preserve src/)
+vitis/workspace/motor_model_app/Debug/
+vitis/workspace/motor_model_app/Release/
+vitis/workspace/motor_model_app/.cproject
+vitis/workspace/motor_model_app/.project
+vitis/workspace/motor_model_app/.settings/
+vitis/workspace/motor_model_app/_ide/
+vitis/workspace/motor_model_app/*.prj
+vitis/workspace/motor_model_app/src/README.txt
+vitis/workspace/motor_model_app/src/Xilinx.spec
+vitis/workspace/motor_model_app/src/lscript.ld
