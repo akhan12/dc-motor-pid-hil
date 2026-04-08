@@ -15,6 +15,7 @@
 extern UART_HandleTypeDef huart1;
 extern UART_HandleTypeDef huart2;
 extern uint8_t g_uart2_rx_buf[2];
+extern uint16_t g_setpoint;
 
 /*=============================================================================
 **                             Public Functions                              **
@@ -27,10 +28,12 @@ extern uint8_t g_uart2_rx_buf[2];
 ** Return         : None                                                     **
 ******************************************************************************/
 void motor_send_pwm(uint16_t pwm_value) {
-  static uint8_t tx_buf[2];
+  static uint8_t tx_buf[4];
   tx_buf[0] = (uint8_t)(pwm_value >> 8);
   tx_buf[1] = (uint8_t)(pwm_value & 0xFF);
-  HAL_UART_Transmit_IT(&huart1, tx_buf, 2);
+  tx_buf[2] = (uint8_t)(g_setpoint >> 8);
+  tx_buf[3] = (uint8_t)(g_setpoint & 0xFF);
+  HAL_UART_Transmit_IT(&huart1, tx_buf, 4);
 }
 
 /******************************************************************************

@@ -40,7 +40,7 @@ pid_handle_t  *ge_p_pid_controller      = &ge_pid_controller;
 /*=============================================================================
 **                             Global Variables                              **
 =============================================================================*/
-static volatile uint16_t g_setpoint = 0U;
+volatile uint16_t g_setpoint = 0U;
  
 /*=============================================================================
 **                       Private Functions Prototypes                        **

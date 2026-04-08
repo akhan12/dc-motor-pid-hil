@@ -66,11 +66,14 @@ static XUartPs  UartStm;            /* UART0 instance - STM32 link    */
 static XTtcPs   Timer;              /* TTC0 instance - plant timer    */
 static XScuGic  Gic;                /* GIC instance                      */
 
-/* UART0 RX buffer 2 bytes for duty cycle */
-static volatile u8  g_uart_stm_rx_buf[2];
+/* UART0 RX buffer: 2 bytes duty cycle + 2 bytes setpoint */
+static volatile u8  g_uart_stm_rx_buf[4];
 
 /* Latest duty cycle received from STM32 (0-65535) */
 static volatile u16 g_duty_cycle = 32768;
+
+/* Latest setpoint received from STM32 (0-65535) */
+static volatile u16 g_setpoint = 0;
 
 /* Simulated 16-bit absolute encoder position updated by timer ISR */
 static volatile u16 g_encoder_pos = 0;
@@ -151,8 +154,8 @@ int main(void)
         return XST_FAILURE;
     }
 
-    /* Arm first RX for duty cycle from STM32 */
-    XUartPs_Recv(&UartStm, (u8 *)g_uart_stm_rx_buf, 2);
+    /* Arm first RX for 4-byte frame from STM32 (2 duty cycle + 2 setpoint) */
+    XUartPs_Recv(&UartStm, (u8 *)g_uart_stm_rx_buf, 4);
 
     xil_printf("Running. Waiting for STM32...\r\n");
 
@@ -198,11 +201,12 @@ int main(void)
 
             /* Update strip-chart graphs every 500 ms (500 ticks)
              * giving 400 * 0.5s = 200s total time window */
-            if ((g_plant_tick % 10) == 0) {
+            if ((g_plant_tick % 20) == 0) {
                 float y_wrapped = fmodf(g_y, 6.2831853f);
                 float speed     = (g_y - y_prev) / 0.001f;   /* rad/s, unbounded - no rollover spike */
+                float err       = (float)g_setpoint - (float)g_encoder_pos;
                 if (y_wrapped < 0.0f) y_wrapped += 6.2831853f;
-                graph_update(&vga, y_wrapped, speed);
+                graph_update(&vga, y_wrapped, speed, err);
             }
 
             /* Decimated PC log speed in mrad/s (xil_printf has no %f) */
@@ -237,13 +241,16 @@ static void TimerCallback(void *CallBackRef, u32 StatusEvent)
 static void UartStmHandler(void *CallBackRef, u32 Event, unsigned int EventData)
 {
     if (Event == XUARTPS_EVENT_RECV_DATA || Event == XUARTPS_EVENT_RECV_TOUT) {
-        if (EventData == 2) {
-            /* Reconstruct 16-bit duty cycle (big-endian) */
+        if (EventData == 4) {
+            /* Reconstruct 16-bit duty cycle (bytes 0-1, big-endian) */
             g_duty_cycle = ((u16)g_uart_stm_rx_buf[0] << 8)
                            | g_uart_stm_rx_buf[1];
+            /* Reconstruct 16-bit setpoint (bytes 2-3, big-endian) */
+            g_setpoint   = ((u16)g_uart_stm_rx_buf[2] << 8)
+                           | g_uart_stm_rx_buf[3];
         }
-        /* Re-arm RX */
-        XUartPs_Recv(&UartStm, (u8 *)g_uart_stm_rx_buf, 2);
+        /* Re-arm RX for next 4-byte frame */
+        XUartPs_Recv(&UartStm, (u8 *)g_uart_stm_rx_buf, 4);
     }
 }
 
