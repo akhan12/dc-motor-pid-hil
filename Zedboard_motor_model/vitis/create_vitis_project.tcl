@@ -71,6 +71,10 @@ app create -name motor_model_app \
 # Set include paths
 app config -name motor_model_app include-path {${workspace_loc:/${ProjName}/src/drv}}
 app config -name motor_model_app include-path {${workspace_loc:/${ProjName}/src/include}}
+app config -name motor_model_app include-path {${workspace_loc:/${ProjName}/src/app}}
+
+# Link math library for fmodf
+app config -name motor_model_app libraries m
 
 puts "INFO: motor_model_app sources are in $workspace/motor_model_app/src/ (tracked in git)"
 
