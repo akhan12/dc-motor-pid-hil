@@ -1,11 +1,11 @@
-# DC Motor Position Control System
+# DC Motor PID - Hardware-in-the-Loop
 
-A closed-loop PID position controller split across two boards:
+A hardware-in-the-loop (HIL) PID position controller for a simulated DC motor, split across two boards:
 
 - **STM32F446RE** - runs the PID controller under FreeRTOS
-- **Xilinx Zedboard** - simulates a DC motor plant model in software (Vitis/bare-metal)
+- **Xilinx Zedboard** - runs a bare-metal discrete DC motor plant model (Vitis) with real-time VGA strip-chart display of position, speed, and error
 
-The two boards communicate over UART. The STM32 closes the loop: it receives encoder position from the Zedboard, computes a voltage command via PID, and sends it back. A PC provides the position setpoint to the STM32 over a separate UART link.
+The two boards communicate over UART. The STM32 closes the loop: it receives encoder position from the Zedboard, computes a voltage command via PID, and sends it back alongside the current setpoint. A PC provides the position setpoint to the STM32 over a separate UART link.
 
 ---
 
@@ -22,7 +22,7 @@ The two boards communicate over UART. The STM32 closes the loop: it receives enc
 +------------------+
         |  ^
         |  |  UART0 - 115200 baud
-        |  |  TX: voltage command (2 bytes, big-endian)
+        |  |  TX: voltage command + setpoint (4 bytes, big-endian)
         |  |  RX: encoder position (2 bytes, big-endian, every 2 ms)
         v  |
 +------------------+
@@ -58,13 +58,13 @@ Motor_Control/
 
 ## UART Protocol
 
-All transfers are 2 bytes, big-endian (MSB first), at 115200 baud, 8N1.
+All transfers are big-endian (MSB first), at 115200 baud, 8N1.
 
-| Link | Direction | Content | Encoding |
-|------|-----------|---------|----------|
-| STM32 USART1 ↔ Zedboard UART0 | STM32 → Zedboard | Voltage command | 0 = −Vmax, 32768 = 0 V, 65535 = +Vmax |
-| STM32 USART1 ↔ Zedboard UART0 | Zedboard → STM32 | Encoder position | 0 – 65535 counts |
-| STM32 USART2 ↔ PC | PC → STM32 | Angle setpoint | 0 – 65535 counts |
+| Link | Direction | Bytes | Content | Encoding |
+|------|-----------|-------|---------|----------|
+| STM32 USART1 ↔ Zedboard UART0 | STM32 → Zedboard | 4 | Bytes 0-1: voltage command, Bytes 2-3: setpoint | 0 = −Vmax, 32768 = 0 V, 65535 = +Vmax |
+| STM32 USART1 ↔ Zedboard UART0 | Zedboard → STM32 | 2 | Encoder position | 0 – 65535 counts |
+| STM32 USART2 ↔ PC | PC → STM32 | 2 | Angle setpoint | 0 – 65535 counts |
 
 ---
 
