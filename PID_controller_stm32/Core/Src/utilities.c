@@ -79,8 +79,13 @@ uint32_t get_pwm_output(pid_handle_t *control_law, uint32_t Dt,
     // Convert Dt from milliseconds to seconds
     Dt_s = (float)Dt / 1000.0f;
 
-    // Compute error
-    error = (float)sp - (float)measure;
+    // Compute error with wrap-around correction
+    int32_t raw_error = (int32_t)sp - (int32_t)measure;
+    if(raw_error > 32768)
+        raw_error -= 65536;
+    else if(raw_error < -32768)
+        raw_error += 65536;
+    error = (float)raw_error;
 
     // Proportional term
     p_term = control_law->kp * error;
