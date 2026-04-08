@@ -65,7 +65,7 @@
 #define VGA_DMA_FRAME_WORDS        (VGA_DMA_WORDS_PER_LINE * VGA_DMA_HEIGHT)
 
 /* -------------------------------------------------------------------
- * Driver handle — initialised by vga_dma_init()
+ * Driver handle - initialised by vga_dma_init()
  * ------------------------------------------------------------------- */
 typedef struct {
     uintptr_t          cfg;   /* AXI4-Lite config base address  */

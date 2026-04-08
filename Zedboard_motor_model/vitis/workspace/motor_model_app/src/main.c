@@ -20,9 +20,11 @@
 #include "xscugic.h"
 #include "xil_exception.h"
 #include "xil_printf.h"
+#include <math.h>
 #include "xil_mmu.h"
 #include "chu_io_map.h"
 #include "vga_dma_static_core.h"
+#include "graph.h"
 
 /************************** Constant Definitions ******************************/
 
@@ -118,22 +120,12 @@ int main(void)
     /* Initialise VGA driver */
     vga_dma_init(&vga, VGA_DMA_STATIC_CFG_BASE, VGA_DMA_STATIC_FB_BASE);
 
-    /* Hardware test patterns - TPG writes directly into BRAM, no DDR needed */
-    vga_dma_enable_test_pattern(&vga, VGA_DMA_TP_RED);
-    for (d = 0; d < 100000000; d++);   /* ~1s delay */
-
-    vga_dma_enable_test_pattern(&vga, VGA_DMA_TP_GREEN);
-    for (d = 0; d < 100000000; d++);
-
-    vga_dma_enable_test_pattern(&vga, VGA_DMA_TP_BLUE);
-    for (d = 0; d < 100000000; d++);
-
     /* DMA mode - fill frame buffer before enabling so first frame is valid */
     vga_dma_fill(&vga, COLOR_GRAY);
     vga_dma_enable(&vga);
 
-    /* Colour bars as default display while motor control runs */
-    vga_dma_colour_bars(&vga);
+    /* Initialise graph overlay */
+    graph_init(&vga);
 
     /* Fall back to red test pattern if AXI error detected */
     if (vga_dma_error(&vga))
@@ -178,13 +170,23 @@ int main(void)
             /* 32768 = 0V, 0 = -Vmax, 65535 = +Vmax */
             g_voltage = (((float)g_duty_cycle - 32768.0f) / 32768.0f) * MOTOR_V_MAX;
             y_prev  = g_y1;   /* y[k-1] before shift, for speed */
-            g_y       = 1.9425f * g_y1 - 0.9425f * g_y2
-                        + 0.0010389f * g_u1 + 0.0010212f * g_u2;
+            g_y = 1.9425f * g_y1 - 0.9425f * g_y2
+                  + 0.0010389f * g_u1 + 0.0010212f * g_u2;
+
+            /* State variables stay unbounded - wrapping before feedback
+             * would inject a discontinuity into the difference equation
+             * every rollover and corrupt the plant dynamics. */
             g_y2 = g_y1;
             g_y1 = g_y;
             g_u2 = g_u1;
             g_u1 = g_voltage;
-            g_encoder_pos = (u16)(g_y * MOTOR_ENC_SCALE);
+
+            /* Wrap only for encoder output so the STM32 sees [0, 65535] */
+            {
+                float y_wrapped = fmodf(g_y, 6.2831853f);
+                if (y_wrapped < 0.0f) y_wrapped += 6.2831853f;
+                g_encoder_pos = (u16)(y_wrapped * MOTOR_ENC_SCALE);
+            }
 
             /* Send encoder position to STM32 every 2ms (every other tick) */
             if ((g_plant_tick % 2) == 0) {
@@ -192,6 +194,15 @@ int main(void)
                 tx_buf[0] = (u8)(g_encoder_pos >> 8);
                 tx_buf[1] = (u8)(g_encoder_pos & 0xFF);
                 XUartPs_Send(&UartStm, tx_buf, 2);
+            }
+
+            /* Update strip-chart graphs every 500 ms (500 ticks)
+             * giving 400 * 0.5s = 200s total time window */
+            if ((g_plant_tick % 10) == 0) {
+                float y_wrapped = fmodf(g_y, 6.2831853f);
+                float speed     = (g_y - y_prev) / 0.001f;   /* rad/s, unbounded - no rollover spike */
+                if (y_wrapped < 0.0f) y_wrapped += 6.2831853f;
+                graph_update(&vga, y_wrapped, speed);
             }
 
             /* Decimated PC log speed in mrad/s (xil_printf has no %f) */
