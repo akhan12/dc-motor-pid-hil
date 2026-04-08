@@ -20,6 +20,9 @@
 #include "xscugic.h"
 #include "xil_exception.h"
 #include "xil_printf.h"
+#include "xil_mmu.h"
+#include "chu_io_map.h"
+#include "vga_dma_static_core.h"
 
 /************************** Constant Definitions ******************************/
 
@@ -98,6 +101,43 @@ static void TimerCallback(void *CallBackRef, u32 StatusEvent);
 int main(void)
 {
     int Status;
+    uint32_t i;
+    volatile int d;
+    vga_dma_t vga;
+
+    /* -------------------------------------------------------------------
+     * Mark frame buffer region as strongly-ordered (non-cacheable,
+     * non-bufferable) so CPU writes bypass the D-cache and are
+     * immediately visible to the DMA engine on HP0.
+     * One Xil_SetTlbAttributes call covers one 1 MB page; the frame
+     * buffer is ~3.52 MB so cover 4 consecutive 1 MB pages.
+     * ------------------------------------------------------------------- */
+    for (i = 0; i < 4; i++)
+        Xil_SetTlbAttributes(VGA_DMA_STATIC_FB_BASE + i * 0x100000u, 0xC02u);
+
+    /* Initialise VGA driver */
+    vga_dma_init(&vga, VGA_DMA_STATIC_CFG_BASE, VGA_DMA_STATIC_FB_BASE);
+
+    /* Hardware test patterns - TPG writes directly into BRAM, no DDR needed */
+    vga_dma_enable_test_pattern(&vga, VGA_DMA_TP_RED);
+    for (d = 0; d < 100000000; d++);   /* ~1s delay */
+
+    vga_dma_enable_test_pattern(&vga, VGA_DMA_TP_GREEN);
+    for (d = 0; d < 100000000; d++);
+
+    vga_dma_enable_test_pattern(&vga, VGA_DMA_TP_BLUE);
+    for (d = 0; d < 100000000; d++);
+
+    /* DMA mode - fill frame buffer before enabling so first frame is valid */
+    vga_dma_fill(&vga, COLOR_GRAY);
+    vga_dma_enable(&vga);
+
+    /* Colour bars as default display while motor control runs */
+    vga_dma_colour_bars(&vga);
+
+    /* Fall back to red test pattern if AXI error detected */
+    if (vga_dma_error(&vga))
+        vga_dma_enable_test_pattern(&vga, VGA_DMA_TP_RED);
 
     xil_printf("Motor plant stub starting\r\n");
 
