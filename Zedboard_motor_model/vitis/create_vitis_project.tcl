@@ -46,6 +46,14 @@ if { $skip_platform } {
 
     platform write
     platform active motor_platform
+
+    # Set UART1 (MIO48/49, USB-UART bridge) as stdin/stdout for xil_printf
+    # Default is UART0 (MIO14/15) which is used for the STM32 link
+    bsp setosversion standalone
+    bsp config stdin  ps7_uart_1
+    bsp config stdout ps7_uart_1
+    bsp regenerate
+
     platform generate
 }
 
