@@ -16,7 +16,7 @@
 #*****************************************************************************************
 
 set script_dir [file dirname [info script]]
-set origin_dir [file normalize "$script_dir/../.."]
+set origin_dir [file normalize "$script_dir/.."]
 
 set xsa_file  [file normalize "$origin_dir/motor.xsa"]
 set workspace [file normalize "$script_dir/workspace"]
